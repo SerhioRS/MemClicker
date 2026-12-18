@@ -4,7 +4,6 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>🗿 МЕМ КЛИКЕР: Легенды</title>
-<script defer src="/sdk.js"></script>
 <link rel="stylesheet" href="./styles/game.css">
 <link rel="stylesheet" href="./styles/effects.css">
 <link rel="stylesheet" href="./styles/dialogs.css">
@@ -17,6 +16,11 @@
 <div class="blob blob1"></div>
 <div class="blob blob2"></div>
 <div class="blob blob3"></div>
+
+<section id="startupError" class="startup-error" role="alert" hidden>
+  <h1>Не удалось запустить игру</h1>
+  <p>Перезагрузи страницу. Если ошибка повторится, проверь, что все файлы игры на месте.</p>
+</section>
 
 <div id="app">
   <div class="masthead">
@@ -94,6 +98,6 @@
 <div id="particles"></div>
 <div id="floaters"></div>
 <div id="toast"></div>
-<script type="module" src="./src/main.js"></script>
+<script src="./src/bootstrap.js"></script>
 </body>
 </html>

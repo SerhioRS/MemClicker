@@ -17,7 +17,6 @@ export function createShop({ state, commit, incrementQuestProgress }) {
   };
   let currentTab = 'upgrades';
   let cards = [];
-  let memeAnimation;
 
   function bind() {
     for (const tab of tabs) tab.addEventListener('click', () => switchTab(tab.dataset.tab));
@@ -103,25 +102,13 @@ export function createShop({ state, commit, incrementQuestProgress }) {
       toast(`🎉 Мем «${item.name}» куплен!`);
     } else audio.buy();
     state.equippedMeme = item.id;
-    animateMeme();
+    syncMemeEmoji();
     commit();
   }
 
   function syncMemeEmoji() {
     const meme = UNLOCKABLE_MEMES.find(({ id }) => id === state.equippedMeme);
     $('memeEmoji').textContent = meme?.emoji ?? '🗿';
-  }
-
-  function animateMeme() {
-    const emoji = $('memeEmoji');
-    emoji.style.transform = 'scale(0) rotate(180deg)';
-    emoji.style.opacity = '0';
-    clearTimeout(memeAnimation);
-    memeAnimation = setTimeout(() => {
-      syncMemeEmoji();
-      emoji.style.transform = 'scale(1) rotate(0deg)';
-      emoji.style.opacity = '1';
-    }, 200);
   }
 
   function selectSound(item, button) {

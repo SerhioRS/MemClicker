@@ -2,7 +2,7 @@ import { $ } from '../ui/dom.js';
 import { formatNum } from '../core/format.js';
 import { audio, playClickSound } from '../services/audio.js';
 import { getComboMultiplier, isComboExpired, recordClick } from '../core/economy.js';
-import { createCritText, createFloater, createParticles, createReactionEmoji, createRipple, flashScreen, screenShake } from '../ui/effects.js';
+import { createCritText, createFloater, createParticles, createReactionEmoji, createRipple, flashScreen } from '../ui/effects.js';
 
 export function createClicker({ state, commit, isPaused, incrementQuestProgress, setQuestProgress }) {
   function updateComboUI() {
@@ -32,9 +32,7 @@ export function createClicker({ state, commit, isPaused, incrementQuestProgress,
         updateComboUI();
       }
     }, 200);
-    memeBtn.addEventListener('pointerdown', (e) => { if (e.button !== 0) return; e.preventDefault(); onMemeClick(e); });
-    // Native button activation from the keyboard or assistive technology.
-    memeBtn.addEventListener('click', (e) => { if (e.detail === 0) onMemeClick(e); });
+    memeBtn.addEventListener('click', onMemeClick);
   }
 
   const memeBtn = $('memeBtn');
@@ -49,7 +47,7 @@ export function createClicker({ state, commit, isPaused, incrementQuestProgress,
 
     const rect = memeBtn.getBoundingClientRect();
     const cx = rect.left + rect.width / 2, cy = rect.top + rect.height / 2;
-    const x = (e && e.clientX) || cx, y = (e && e.clientY) || cy;
+    const x = e.detail ? e.clientX : cx, y = e.detail ? e.clientY : cy;
 
     if (isCrit) {
       createFloater(cx, cy - 40, 'КРИТ! +' + formatNum(gain), 34);
@@ -58,24 +56,17 @@ export function createClicker({ state, commit, isPaused, incrementQuestProgress,
       createRipple(cx, cy, '#ffdd00');
       setTimeout(() => createRipple(cx, cy, '#ff00aa'), 80);
       setTimeout(() => createRipple(cx, cy, '#ffffff'), 160);
-      screenShake(2);
       flashScreen();
       if (state.soundOn) audio.crit();
-      if (state.soundOn && navigator.vibrate) { try { navigator.vibrate([15, 10, 25]); } catch(err) {} }
       memeBtn.classList.add('flash');
       setTimeout(() => memeBtn.classList.remove('flash'), 300);
     } else {
       createFloater(cx, cy - 20, '+' + formatNum(gain), 24 + Math.min(12, state.comboCount));
       createParticles(x, y, 12);
       createRipple(x, y, comboMult > 1 ? '#ff00aa' : '#aa00ff');
-      screenShake(0);
       if (state.soundOn) playClickSound(state.equippedSound);
-      if (state.soundOn && navigator.vibrate) { try { navigator.vibrate(6); } catch(err) {} }
     }
     if (Math.random() < 0.12) createReactionEmoji(cx, cy);
-    memeBtn.classList.remove('pop');
-    void memeBtn.offsetWidth;
-    memeBtn.classList.add('pop');
     updateComboUI();
     commit();
   }
