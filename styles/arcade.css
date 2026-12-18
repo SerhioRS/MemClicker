@@ -91,3 +91,17 @@ button:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
 .boss-meme { background: none; border: 0; color: inherit; }
 .help-list { text-align: left; padding-left: 20px; }
 .help-list li + li { margin-top: 8px; }
+.startup-error {
+  position: fixed;
+  z-index: 300;
+  inset: 50% auto auto 50%;
+  transform: translate(-50%, -50%);
+  width: min(420px, calc(100% - 32px));
+  padding: 20px;
+  border: 1px solid #f2abff66;
+  border-radius: 16px;
+  background: #211737;
+  box-shadow: 0 0 0 100vmax #0b0619dc;
+}
+.startup-error h1 { font-size: 20px; margin-bottom: 8px; }
+.startup-error p { font-size: 14px; line-height: 1.5; }

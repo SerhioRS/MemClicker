@@ -181,4 +181,8 @@ async function boot() {
   document.addEventListener('pointerdown', () => audio.init(), { once: true });
 }
 
-boot().catch(error => console.error('Game startup failed:', error));
+boot().catch(error => {
+  console.error('Game startup failed:', error);
+  $('app').inert = true;
+  $('startupError').hidden = false;
+});

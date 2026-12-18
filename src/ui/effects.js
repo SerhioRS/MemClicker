@@ -19,16 +19,6 @@ export function shakeEl(el) {
   ], { duration: 250 });
 }
 
-let shakeTimeout = null;
-export function screenShake(level) {
-  const app = $('app');
-  if (!app) return;
-  app.classList.remove('shake-s','shake-m','shake-l');
-  if (shakeTimeout) clearTimeout(shakeTimeout);
-  if (level === 0) { app.classList.add('shake-s'); shakeTimeout = setTimeout(()=>app.classList.remove('shake-s'), 120); }
-  else if (level === 1) { app.classList.add('shake-m'); shakeTimeout = setTimeout(()=>app.classList.remove('shake-m'), 180); }
-  else { app.classList.add('shake-l'); shakeTimeout = setTimeout(()=>app.classList.remove('shake-l'), 280); }
-}
 export function flashScreen() {
   const f = $('screenFlash');
   if (!f) return;
