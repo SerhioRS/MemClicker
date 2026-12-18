@@ -1,4 +1,6 @@
 import { createGameState } from '../core/state.js';
+import { restoreJourneyStep } from '../core/journey.js';
+import { withTimeout } from './timeout.js';
 import { DAY_MS } from '../core/calendar.js';
 import { recalculateIncome } from '../core/economy.js';
 import { UPGRADES, UNLOCKABLE_MEMES, CLICK_SOUNDS } from '../data/shop.js';
@@ -7,12 +9,13 @@ import { ACHIEVEMENTS } from '../data/progress.js';
 import { QUEST_TEMPLATES } from '../data/quests.js';
 
 export const SAVE_KEY = 'memeklicker_v5';
-const NUMBER_FIELDS = ['coins', 'totalCoins', 'lastSeenAt', 'lastDailyClaim', 'lastWheelAt', 'bossNextAt', 'eventNextAt'];
+const NUMBER_FIELDS = ['coins', 'totalCoins', 'lastSeenAt', 'lastDailyClaim', 'lastWheelAt', 'bossNextAt', 'eventNextAt', 'lastBonusAdAt'];
 const COUNTER_FIELDS = ['totalClicks', 'dailyStreak', 'prestigeLevel', 'totalCrits', 'rubies', 'streakDays', 'chestsOpened', 'bossesKilled', 'totalQuestsDone'];
 const SAVE_FIELDS = [
   ...NUMBER_FIELDS, ...COUNTER_FIELDS,
   'soundOn', 'upgrades', 'ownedMemes', 'equippedMeme', 'ownedSounds', 'equippedSound',
   'ownedMusic', 'currentMusic', 'achievements', 'bgProgress', 'quests', 'lastStreakDay',
+  'journeyStep', 'boostUntil', 'boostType', 'boostMultiplier',
 ];
 
 function isRecord(value) {
@@ -49,6 +52,7 @@ function restoreQuests(value) {
 export function serializeSave(state, now = Date.now()) {
   const data = Object.fromEntries(SAVE_FIELDS.map(key => [key, state[key]]));
   data.lastSeenAt = now;
+  data.version = 6;
   // The cloud client must not observe later mutations to a pending snapshot.
   return structuredClone(data);
 }
@@ -74,19 +78,35 @@ export function deserializeSave(data, now = Date.now()) {
   state.bgProgress = Math.min(1, nonNegative(data.bgProgress));
   state.quests = restoreQuests(data.quests) ?? state.quests;
   state.lastStreakDay = typeof data.lastStreakDay === 'string' ? data.lastStreakDay : '';
+  state.journeyStep = restoreJourneyStep(data.journeyStep, state);
+  if (nonNegative(data.boostUntil) > now && ['click', 'cps', 'all'].includes(data.boostType)) {
+    state.boostUntil = nonNegative(data.boostUntil);
+    state.boostType = data.boostType;
+    state.boostMultiplier = Math.max(1, Math.min(7, nonNegative(data.boostMultiplier)));
+  }
   recalculateIncome(state);
   return state;
 }
 
-// Preserve the v5 conflict policy: higher totalCoins wins; ties prefer cloud.
+// Prestiges reset totalCoins. Compare them before using timestamps or legacy scores.
 export function chooseSave(local, cloud) {
   if (!isRecord(cloud)) return isRecord(local) ? local : null;
-  return isRecord(local) && nonNegative(local.totalCoins) > nonNegative(cloud.totalCoins) ? local : cloud;
+  if (!isRecord(local)) return cloud;
+  const prestige = nonNegative(local.prestigeLevel) - nonNegative(cloud.prestigeLevel);
+  if (prestige) return prestige > 0 ? local : cloud;
+  if (local.version === 6 && cloud.version === 6) {
+    const freshness = nonNegative(local.lastSeenAt) - nonNegative(cloud.lastSeenAt);
+    if (freshness) return freshness > 0 ? local : cloud;
+  }
+  return nonNegative(local.totalCoins) > nonNegative(cloud.totalCoins) ? local : cloud;
 }
 
 export function createSaveStore({ state, getPlayer, storage = () => globalThis.localStorage }) {
   let localTimer;
   let cloudTimer;
+  let cloudSafeToWrite = false;
+  let cloudWriting = false;
+  let cloudQueued = false;
 
   function saveLocal() {
     clearTimeout(localTimer);
@@ -102,17 +122,25 @@ export function createSaveStore({ state, getPlayer, storage = () => globalThis.l
     clearTimeout(cloudTimer);
     cloudTimer = undefined;
     const player = getPlayer();
-    if (!player) return;
+    if (!player || !cloudSafeToWrite) return;
+    if (cloudWriting) { cloudQueued = true; return; }
+    cloudWriting = true;
     try {
       await player.setData({ save: serializeSave(state) }, false);
     } catch (error) {
       console.warn('Cloud save failed:', error);
+    } finally {
+      cloudWriting = false;
+      if (cloudQueued) {
+        cloudQueued = false;
+        cloudTimer ??= setTimeout(saveCloud, 8000);
+      }
     }
   }
 
   function schedule() {
     localTimer ??= setTimeout(saveLocal, 800);
-    if (getPlayer()) cloudTimer ??= setTimeout(saveCloud, 8000);
+    if (cloudSafeToWrite) cloudTimer ??= setTimeout(saveCloud, 8000);
   }
 
   function flush() {
@@ -129,7 +157,11 @@ export function createSaveStore({ state, getPlayer, storage = () => globalThis.l
       // Ignore unavailable storage and invalid JSON.
     }
     try {
-      cloud = (await getPlayer()?.getData(['save']))?.save;
+      const player = getPlayer();
+      if (player) {
+        cloud = (await withTimeout(player.getData(['save']), 3000, 'Cloud load'))?.save;
+        cloudSafeToWrite = true;
+      }
     } catch (error) {
       console.warn('Cloud load failed:', error);
     }

@@ -1,8 +1,9 @@
 import { $ } from '../ui/dom.js';
 import { formatNum } from '../core/format.js';
 import { audio } from '../services/audio.js';
+import { getAdOffer } from '../core/ad-offers.js';
 import { DAY_MS } from '../core/calendar.js';
-import { showModal, closeModal } from '../ui/modal.js';
+import { showModal, closeModal, setModalBusy } from '../ui/modal.js';
 import { DAILY_REWARDS } from '../data/progress.js';
 import { calculateOfflineEarnings, creditCoins } from '../core/economy.js';
 import { createFloater, toast } from '../ui/effects.js';
@@ -17,7 +18,7 @@ export function createRewards({ state, commit, isPaused, platform }) {
     bgRewardInterval = setInterval(() => {
       if (isPaused() || document.hidden) return;
       state.bgProgress += 1000 / BG_REWARD_INTERVAL;
-      if (state.bgProgress >= 1) { state.bgProgress = 0; grantBgReward(); }
+      if (state.bgProgress >= 1 - 1e-9) { state.bgProgress = 0; grantBgReward(); }
       updateBgProgressUI();
     }, 1000);
   }
@@ -55,8 +56,11 @@ export function createRewards({ state, commit, isPaused, platform }) {
     html += '<div style="text-align:center;margin-top:10px;font-weight:800">Награда сегодня: 🪙 ' + formatNum(reward) + '</div>';
     const hasAds = platform.hasAds();
     const buttons = [];
-    if (hasAds) buttons.push({ label: '📺 Забрать x2 (реклама)', close: false, action: () => claimDailyWithAd(reward, dialog) });
-    buttons.push({ label: '🎁 Забрать', primary: !hasAds, action: () => claimDailyReward(reward) });
+    buttons.push({ label: '🎁 Забрать без рекламы', primary: true, action: () => claimDailyReward(reward) });
+    if (hasAds && getAdOffer(state).unlocked) {
+      buttons.push({ label: '📺 Смотреть рекламу · награда x2', close: false, action: () => claimDailyWithAd(reward, dialog) });
+    }
+    buttons.push({ label: 'Позже' });
     const dialog = showModal({ title: '🎁 Ежедневная награда', html, buttons });
   }
 
@@ -71,18 +75,17 @@ export function createRewards({ state, commit, isPaused, platform }) {
     commit();
   }
 
-  function claimDailyWithAd(reward, dialog) {
-    const redeem = (doubled) => {
-      claimDailyReward(reward, doubled);
+  async function claimDailyWithAd(reward, dialog) {
+    if (!canClaimDaily()) return;
+    setModalBusy(dialog, true);
+    const result = await platform.showRewardedAd();
+    setModalBusy(dialog, false);
+    if (result === 'rewarded') {
+      claimDailyReward(reward, true);
       closeModal(dialog);
-    };
-    if (!platform.showRewardedAd({
-      onRewarded: () => redeem(true),
-      onError() {
-        toast('Не удалось показать рекламу');
-        redeem(false);
-      },
-    })) redeem(false);
+    } else {
+      toast('Видео не завершено. Обычная награда всё ещё доступна.');
+    }
   }
 
   function applyOfflineEarnings() {
@@ -95,7 +98,7 @@ export function createRewards({ state, commit, isPaused, platform }) {
     showModal({
       title: '💤 С возвращением!',
       html: '<div style="font-size:44px;margin:10px 0">🪙</div><div style="font-size:26px;font-weight:900;color:var(--gold);margin-bottom:10px">+' + formatNum(coins) + '</div><div>Вы отсутствовали: <b>' + timeStr + '</b></div><div style="margin-top:8px;font-size:11px;color:rgba(255,255,255,.5)">Пассивный доход 25% (макс. 2 часа)</div>',
-      buttons: [{ label: 'Спасибо!', primary: true, action: () => { if (canClaimDaily()) setTimeout(showDailyModal, 400); } }]
+      buttons: [{ label: 'Продолжить', primary: true }]
     });
     commit();
     return true;

@@ -9,19 +9,31 @@ export function createBosses({ state, commit, isPaused }) {
   const BOSS_MAX_MS = 7 * 60 * 1000;
   let currentBoss = null;
   let bossTimerInterval = null;
+  let lastTick = 0;
 
-  function scheduleBoss() { state.bossNextAt = Date.now() + BOSS_MIN_MS + Math.random() * (BOSS_MAX_MS - BOSS_MIN_MS); }
-  function shouldSpawnBoss() { if (!state.bossNextAt) { scheduleBoss(); return false; } return Date.now() >= state.bossNextAt; }
+  function scheduleBoss() {
+    const first = state.bossesKilled === 0 && !state.bossNextAt;
+    const min = first ? 90_000 : BOSS_MIN_MS;
+    const max = first ? 120_000 : BOSS_MAX_MS;
+    state.bossNextAt = Date.now() + min + Math.random() * (max - min);
+  }
+
+  function bossDamage() {
+    return Math.max(1, Math.round(state.clickPower * 2 + state.cps * 0.5));
+  }
+  function shouldSpawnBoss() { return Boolean(state.bossNextAt) && Date.now() >= state.bossNextAt; }
   function spawnBoss() {
     if (currentBoss || isPaused() || document.hidden) return;
     const template = BOSS_TEMPLATES[Math.floor(Math.random() * BOSS_TEMPLATES.length)];
-    const baseHp = Math.max(100, Math.floor((state.clickPower * 200 + state.cps * 150) * template.hpMult / 200));
+    const scaledHp = Math.max(100, Math.floor((state.clickPower * 200 + state.cps * 150) * template.hpMult / 200));
+    const baseHp = state.bossesKilled === 0 ? Math.min(scaledHp, bossDamage() * 32) : scaledHp;
     currentBoss = {
       template, maxHp: baseHp, hp: baseHp,
-      spawnedAt: Date.now(), durationMs: 30000,
+      remainingMs: 30000,
       reward: Math.max(1000, Math.floor(state.clickPower * 500 * template.rewardMult / 10 + state.cps * 200)),
       running: true,
     };
+    lastTick = performance.now();
     showBossOverlay();
     audio.error();
     scheduleBoss();
@@ -36,7 +48,7 @@ export function createBosses({ state, commit, isPaused }) {
     overlay.innerHTML =
       '<div class="boss-container">' +
         '<div class="boss-title">⚔️ ' + b.template.name + ' ⚔️</div>' +
-        '<div class="boss-meme" id="bossMeme">' + b.template.emoji + '</div>' +
+        '<button type="button" class="boss-meme" id="bossMeme" aria-label="Ударить босса">' + b.template.emoji + '</button>' +
         '<div class="boss-hp">' +
           '<div class="boss-hp-text" id="bossHpText">' + formatNum(b.hp) + ' / ' + formatNum(b.maxHp) + '</div>' +
           '<div class="boss-hp-fill" id="bossHpFill" style="width:100%"></div>' +
@@ -46,15 +58,19 @@ export function createBosses({ state, commit, isPaused }) {
       '</div>';
     document.body.appendChild(overlay);
     const memeEl = overlay.querySelector('#bossMeme');
-    memeEl.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); hitBoss(); });
+    memeEl.addEventListener('click', hitBoss);
+    memeEl.focus();
   }
   function closeBossOverlay() {
     const el = document.getElementById('bossOverlay');
-    if (el) el.remove();
+    if (el) {
+      el.remove();
+      document.getElementById('memeBtn')?.focus();
+    }
   }
   function hitBoss() {
-    if (!currentBoss || !currentBoss.running) return;
-    const damage = Math.max(1, Math.round(state.clickPower * 2 + state.cps * 0.5));
+    if (isPaused() || !currentBoss || !currentBoss.running) return;
+    const damage = bossDamage();
     currentBoss.hp = Math.max(0, currentBoss.hp - damage);
     const memeEl = document.getElementById('bossMeme');
     if (memeEl) { memeEl.classList.remove('hit'); void memeEl.offsetWidth; memeEl.classList.add('hit'); }
@@ -96,8 +112,12 @@ export function createBosses({ state, commit, isPaused }) {
     if (bossTimerInterval) clearInterval(bossTimerInterval);
     bossTimerInterval = setInterval(() => {
       if (!currentBoss || !currentBoss.running) return;
-      const elapsed = Date.now() - currentBoss.spawnedAt;
-      const left = Math.max(0, Math.ceil((currentBoss.durationMs - elapsed) / 1000));
+      const now = performance.now();
+      const elapsed = Math.min(now - lastTick, 500);
+      lastTick = now;
+      if (isPaused()) return;
+      currentBoss.remainingMs -= elapsed;
+      const left = Math.max(0, Math.ceil(currentBoss.remainingMs / 1000));
       const timerEl = document.getElementById('bossTimer');
       if (timerEl) { timerEl.textContent = left + 'с'; timerEl.classList.toggle('urgent', left <= 10); }
       if (left <= 0) bossTimeout();

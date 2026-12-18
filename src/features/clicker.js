@@ -4,7 +4,7 @@ import { audio, playClickSound } from '../services/audio.js';
 import { getComboMultiplier, isComboExpired, recordClick } from '../core/economy.js';
 import { createCritText, createFloater, createParticles, createReactionEmoji, createRipple, flashScreen, screenShake } from '../ui/effects.js';
 
-export function createClicker({ state, commit, incrementQuestProgress, setQuestProgress }) {
+export function createClicker({ state, commit, isPaused, incrementQuestProgress, setQuestProgress }) {
   function updateComboUI() {
     const display = $('comboDisplay');
     const btn = $('memeBtn');
@@ -32,13 +32,14 @@ export function createClicker({ state, commit, incrementQuestProgress, setQuestP
         updateComboUI();
       }
     }, 200);
-    memeBtn.addEventListener('pointerdown', (e) => { e.preventDefault(); onMemeClick(e); });
+    memeBtn.addEventListener('pointerdown', (e) => { if (e.button !== 0) return; e.preventDefault(); onMemeClick(e); });
     // Native button activation from the keyboard or assistive technology.
     memeBtn.addEventListener('click', (e) => { if (e.detail === 0) onMemeClick(e); });
   }
 
   const memeBtn = $('memeBtn');
   function onMemeClick(e) {
+    if (isPaused()) return;
     const { gain, comboMult, isCrit } = recordClick(state);
     incrementQuestProgress('clicks', 1);
     if (isCrit) incrementQuestProgress('crits', 1);

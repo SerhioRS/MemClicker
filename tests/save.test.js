@@ -29,7 +29,7 @@ test('existing v5 data restores progress, equipment and derived income', () => {
   assert.equal(snapshot.lastSeenAt, NOW);
   assert.deepEqual(deserializeSave(JSON.parse(JSON.stringify(snapshot)), NOW), { ...state, lastSeenAt: NOW });
   assert.equal('clickPower' in snapshot, false);
-  assert.equal('boostUntil' in snapshot, false);
+  assert.equal(snapshot.boostUntil, 0);
   state.upgrades.click1++;
   assert.equal(snapshot.upgrades.click1, 2);
 });
@@ -49,7 +49,7 @@ test('partial and malformed saves are normalized safely', () => {
   assert.deepEqual(deserializeSave([]), createGameState());
 });
 
-test('save choice keeps v5 local/cloud priority', () => {
+test('legacy ties keep v5 local/cloud priority', () => {
   const local = { totalCoins: 200 };
   const cloud = { totalCoins: 100 };
   assert.equal(chooseSave(local, cloud), local);
@@ -97,4 +97,39 @@ test('corrupt local JSON does not prevent restoring a cloud save', async () => {
   });
   await store.load();
   assert.equal(state.coins, 15);
+});
+
+test('a new prestige or newer modern save beats an older high-score snapshot', () => {
+  const cloud = { version: 6, lastSeenAt: 100, prestigeLevel: 0, totalCoins: 1_000_000 };
+  const prestige = { version: 6, lastSeenAt: 80, prestigeLevel: 1, totalCoins: 0 };
+  const newer = { ...cloud, lastSeenAt: 101, totalCoins: 5000 };
+  assert.equal(chooseSave(prestige, cloud), prestige);
+  assert.equal(chooseSave(newer, cloud), newer);
+});
+
+test('active boosts, journey claims and bonus cooldown survive reload', () => {
+  const state = createGameState();
+  Object.assign(state, { journeyStep: 2, lastBonusAdAt: NOW, boostType: 'all', boostUntil: NOW + 5000, boostMultiplier: 2 });
+  const snapshot = serializeSave(state, NOW);
+  const restored = deserializeSave(snapshot, NOW + 1);
+  assert.equal(restored.journeyStep, 2);
+  assert.equal(restored.lastBonusAdAt, NOW);
+  assert.equal(restored.boostMultiplier, 2);
+  assert.equal(deserializeSave(snapshot, NOW + 5000).boostType, null);
+});
+
+test('a failed cloud read leaves the unknown remote save untouched', async (t) => {
+  t.mock.method(console, 'warn', () => {});
+  const state = createGameState();
+  const setData = t.mock.fn();
+  const store = createSaveStore({
+    state,
+    storage: () => ({ getItem: () => '{"coins":55}', setItem() {} }),
+    getPlayer: () => ({ getData: async () => { throw new Error('offline'); }, setData }),
+  });
+  await store.load();
+  assert.equal(state.coins, 55);
+  store.schedule();
+  store.flush();
+  assert.equal(setData.mock.callCount(), 0);
 });
