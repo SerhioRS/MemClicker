@@ -3,7 +3,8 @@ import { updateStreak } from './core/calendar.js';
 import { creditCoins, getPassiveIncome, getPrestigeRequirement } from './core/economy.js';
 import { formatNum } from './core/format.js';
 import { MUSIC_TRACKS } from './data/music.js';
-import { bindAdRewards } from './features/ad-rewards.js';
+import { createJourney } from './features/journey.js';
+import { createAdRewards } from './features/ad-rewards.js';
 import { createAchievements } from './features/achievements.js';
 import { createBosses } from './features/bosses.js';
 import { createClicker } from './features/clicker.js';
@@ -17,6 +18,7 @@ import { createSaveStore } from './services/save.js';
 import { createYandexPlatform } from './services/yandex.js';
 import { $ } from './ui/dom.js';
 import { toast } from './ui/effects.js';
+import { hasOpenModal, showModal } from './ui/modal.js';
 import { renderBoost, renderHud } from './ui/hud.js';
 import { createShop } from './ui/shop.js';
 
@@ -24,7 +26,10 @@ async function boot() {
   const state = createGameState();
   const platform = createYandexPlatform();
   const saves = createSaveStore({ state, getPlayer: platform.getPlayer });
-  let paused = false;
+  let sdkPaused = false;
+  let adPaused = false;
+  let pageHidden = false;
+  let wasSuspended;
   let ready = false;
   let lastPlayingMusic = null;
 
@@ -34,7 +39,7 @@ async function boot() {
   const rubyShop = createRubyShop({ state, commit });
   const shop = createShop({ state, commit, incrementQuestProgress: quests.incrementQuestProgress });
   const clicker = createClicker({
-    state, commit,
+    state, commit, isPaused,
     incrementQuestProgress: quests.incrementQuestProgress,
     setQuestProgress: quests.setQuestProgress,
   });
@@ -42,7 +47,29 @@ async function boot() {
   const bosses = createBosses({ state, commit, isPaused });
   const rewards = createRewards({ state, commit, isPaused, platform });
 
-  function isPaused() { return paused; }
+  const journey = createJourney({ state, commit, openTab: shop.switchTab });
+  const ads = createAdRewards({ state, platform, commit });
+
+  function isSuspended() { return sdkPaused || adPaused || pageHidden || document.hidden; }
+  function isPaused() { return isSuspended() || hasOpenModal(); }
+
+  function syncPause() {
+    if (!ready) return;
+    const suspended = isSuspended();
+    const paused = isPaused();
+    $('app').inert = paused;
+    platform.setPlaying(!paused);
+    if (suspended === wasSuspended) return;
+    wasSuspended = suspended;
+    audio.setPaused(suspended);
+    if (suspended) {
+      musicPlayer.stop();
+      saves.flush();
+    } else {
+      const track = MUSIC_TRACKS.find(item => item.id === state.currentMusic);
+      if (track && state.soundOn) musicPlayer.play(track);
+    }
+  }
 
   function render() {
     renderHud(state);
@@ -51,6 +78,8 @@ async function boot() {
     prestige.updatePrestigeBtn();
     achievements.updateAchBtn();
     quests.updateQuestsBadge();
+    journey.render();
+    ads.render();
   }
 
   function commit() {
@@ -93,23 +122,19 @@ async function boot() {
     $('rubyBtn').addEventListener('click', rubyShop.showRubyShopModal);
     shop.bind();
     clicker.bind();
-    bindAdRewards({ state, platform, commit });
+    $('helpBtn').addEventListener('click', () => showModal({
+      title: 'Как играть',
+      html: '<ol class="help-list"><li>Нажимай на мем или используй Enter, когда он в фокусе.</li><li>Покупай улучшения. Боты приносят монеты сами.</li><li>Выполняй цели «Пути мема», собирай мемы и готовься к боссам.</li><li>Возвращайся за ежедневной наградой. Реклама только по желанию.</li></ol>',
+      buttons: [{ label: 'Понятно', primary: true }],
+    }));
   }
 
   await platform.connect({
-    onPause() {
-      paused = true;
-      musicPlayer.stop();
-      if (ready) saves.flush();
-    },
-    onResume() {
-      paused = false;
-      const track = MUSIC_TRACKS.find(item => item.id === state.currentMusic);
-      if (track && state.soundOn) musicPlayer.play(track);
-    },
+    onPause() { sdkPaused = true; syncPause(); },
+    onResume() { sdkPaused = false; syncPause(); },
+    onAdChange(active) { adPaused = active; syncPause(); },
   });
   await saves.load();
-  ready = true;
 
   updateStreak(state);
   shop.switchTab('upgrades');
@@ -118,34 +143,41 @@ async function boot() {
   render();
   rewards.updateBgProgressUI();
   bindControls();
-  platform.start();
+  // Credit offline income once before timers or pagehide can update the last-seen marker.
+  rewards.applyOfflineEarnings();
+  ready = true;
+  document.addEventListener('game-dialog-change', syncPause);
+  platform.ready();
+  syncPause();
 
   const passiveTickMs = 100;
   setInterval(() => {
-    if (paused || state.cps <= 0) return;
+    if (isPaused() || state.cps <= 0) return;
     creditCoins(state, getPassiveIncome(state, passiveTickMs / 1000));
+    quests.setQuestProgress('coins', state.totalCoins);
     commit();
   }, passiveTickMs);
-  setInterval(() => renderBoost(state), 500);
+  setInterval(() => { renderBoost(state); rewards.updateDailyBtn(); }, 500);
   rewards.startBgRewardLoop();
   bosses.startBossTimer();
-  bosses.scheduleBoss();
+  if (!state.bossNextAt) bosses.scheduleBoss();
   events.scheduleEvent();
   events.scheduleGoldenMeme();
   setInterval(() => {
     events.maybeSpawnEvent();
-    if (bosses.shouldSpawnBoss()) bosses.spawnBoss();
+    if (!hasOpenModal() && bosses.shouldSpawnBoss()) bosses.spawnBoss();
   }, 5000);
 
-  setTimeout(() => {
-    if (!rewards.applyOfflineEarnings() && rewards.canClaimDaily()) {
-      setTimeout(() => { if (rewards.canClaimDaily()) rewards.showDailyModal(); }, 500);
-    }
-  }, 800);
-
   window.addEventListener('beforeunload', saves.flush);
-  window.addEventListener('pagehide', saves.flush);
-  document.addEventListener('visibilitychange', () => { if (document.hidden) saves.flush(); });
+  window.addEventListener('pagehide', () => { pageHidden = true; syncPause(); });
+  window.addEventListener('pageshow', () => { pageHidden = false; syncPause(); });
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) {
+      updateStreak(state);
+      render();
+    }
+    syncPause();
+  });
   document.addEventListener('pointerdown', () => audio.init(), { once: true });
 }
 

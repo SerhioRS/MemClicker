@@ -1,7 +1,14 @@
 export const audio = {
   ctx: null,
   enabled: true,
+  paused: false,
+  setPaused(paused) {
+    this.paused = paused;
+    if (paused) this.ctx?.suspend().catch(() => {});
+    else if (this.enabled && this.ctx) this.init();
+  },
   init() {
+    if (this.paused || !this.enabled) return;
     if (!this.ctx) {
       try { this.ctx = new (window.AudioContext || window.webkitAudioContext)(); }
       catch(e) { this.enabled = false; }
@@ -9,7 +16,7 @@ export const audio = {
     if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume().catch(()=>{});
   },
   play(freq, dur, type, vol, slideTo) {
-    if (!this.enabled) return;
+    if (!this.enabled || this.paused) return;
     this.init();
     if (!this.ctx) return;
     const t = this.ctx.currentTime;
@@ -61,13 +68,13 @@ export const musicPlayer = {
     this.stop();
     audio.init();
     if (!audio.ctx) return;
-    if (!audio.enabled) return;
+    if (!audio.enabled || audio.paused) return;
     this.playing = track.id;
     this._loop(track);
   },
   _loop(track) {
     if (this.playing !== track.id) return;
-    if (!audio.ctx || !audio.enabled) return;
+    if (!audio.ctx || !audio.enabled || audio.paused) return;
     const now = audio.ctx.currentTime + 0.1;
     const beatDur = 60 / track.bpm;
     let loopEnd = 0;

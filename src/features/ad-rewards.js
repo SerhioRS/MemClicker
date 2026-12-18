@@ -1,45 +1,52 @@
+import { getAdOffer } from '../core/ad-offers.js';
 import { creditCoins, setBoost } from '../core/economy.js';
 import { formatNum } from '../core/format.js';
 import { audio } from '../services/audio.js';
 import { $ } from '../ui/dom.js';
 import { toast } from '../ui/effects.js';
+import { closeModal, setModalBusy, showModal } from '../ui/modal.js';
 
-export function bindAdRewards({ state, platform, commit }) {
-  if (!platform.hasAds()) return;
-
-  function onError(error) {
-    console.warn('Rewarded ad failed:', error);
-    toast('Не удалось показать рекламу');
+export function createAdRewards({ state, platform, commit }) {
+  const button = $('bonusBtn');
+  function render() {
+    button.hidden = !platform.hasAds() || !getAdOffer(state).unlocked;
   }
 
-  const bonusButton = $('bonusBtn');
-  bonusButton.classList.remove('hidden');
-  bonusButton.addEventListener('click', () => platform.showRewardedAd({
-    onRewarded() {
-      const bonus = Math.max(100, Math.floor(state.clickPower * 100 + state.cps * 30));
-      creditCoins(state, bonus);
-      commit();
-      audio.reward();
-      toast(`🎁 Награда: +${formatNum(bonus)} монет!`, 3000);
-    },
-    onError,
-  }));
+  function showOffers() {
+    const offer = getAdOffer(state);
+    const seconds = Math.ceil(offer.waitMs / 1000);
+    const wait = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+    const buttons = offer.waitMs ? [] : [
+      { label: `Смотреть рекламу · +${formatNum(offer.coins)} 🪙`, primary: true, close: false, action: () => redeem('coins', dialog) },
+      { label: offer.canBoost ? 'Смотреть рекламу · x2 на 2 мин' : 'Усиление уже активно', disabled: !offer.canBoost, close: false, action: () => redeem('boost', dialog) },
+    ];
+    buttons.push({ label: 'Продолжить игру' });
+    const dialog = showModal({
+      title: '▶ Бонусы за рекламу',
+      html: `<p>Выбери награду за добровольный просмотр видео. Без рекламы доступна вся игра.</p>${offer.waitMs ? `<p class="offer-wait">Следующий бонус через ${wait}</p>` : ''}`,
+      buttons,
+    });
+  }
 
-  const boostButton = $('adBoostBtn');
-  boostButton.classList.remove('hidden');
-  boostButton.addEventListener('click', () => {
-    if (state.boostUntil > Date.now() && state.boostType === 'all') {
-      toast('Усиление x2 уже активно!');
+  async function redeem(kind, dialog) {
+    const offer = getAdOffer(state);
+    if (!offer.unlocked || offer.waitMs || (kind === 'boost' && !offer.canBoost)) return;
+    setModalBusy(dialog, true);
+    const result = await platform.showRewardedAd();
+    setModalBusy(dialog, false);
+    if (result !== 'rewarded') {
+      toast(result === 'closed' ? 'Видео закрыто. Награда не начислена.' : 'Видео недоступно. Можно продолжить игру.');
       return;
     }
-    platform.showRewardedAd({
-      onRewarded() {
-        setBoost(state, 'all', 2, 120_000);
-        audio.reward();
-        toast('⚡ x2 ко ВСЕМУ доходу на 2 минуты!', 3000);
-        commit();
-      },
-      onError,
-    });
-  });
+    state.lastBonusAdAt = Date.now();
+    if (kind === 'coins') creditCoins(state, offer.coins);
+    else setBoost(state, 'all', 2, 120_000);
+    closeModal(dialog);
+    audio.reward();
+    commit();
+    toast(kind === 'coins' ? `Бонус: +${formatNum(offer.coins)} 🪙` : '⚡ x2 к кликам и доходу на 2 минуты!');
+  }
+
+  button.addEventListener('click', showOffers);
+  return { render };
 }

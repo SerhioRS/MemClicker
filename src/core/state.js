@@ -23,5 +23,6 @@ export function createGameState() {
     eventType: null,
     chestsOpened: 0, bossesKilled: 0, totalQuestsDone: 0,
     critBoostUntil: 0,
+    journeyStep: 0, lastBonusAdAt: 0,
   };
 }

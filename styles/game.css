@@ -85,7 +85,6 @@ html, body {
 .icon-btn:active { transform:scale(.95); }
 .icon-btn.off { opacity:.45; }
 .icon-btn.hidden { display:none; }
-#bonusBtn { background:linear-gradient(135deg, var(--pink), var(--purple)); border:none; box-shadow:0 0 20px rgba(255,0,170,.5); animation:bonusPulse 2s ease-in-out infinite; }
 @keyframes bonusPulse { 0%,100% { box-shadow:0 0 20px rgba(255,0,170,.5); } 50% { box-shadow:0 0 30px rgba(255,0,170,.9); } }
 #dailyBtn { background:linear-gradient(135deg, var(--gold), #ff8800); border:none; box-shadow:0 0 20px rgba(255,221,0,.5); animation:bonusPulse 1.5s ease-in-out infinite; }
 #dailyBtn::after { content:''; position:absolute; top:-2px; right:-2px; width:10px; height:10px; background:var(--red); border-radius:50%; box-shadow:0 0 10px var(--red); animation:dotPulse 1s ease-in-out infinite; }
@@ -154,11 +153,7 @@ html, body {
 #streakBadge { display:inline-flex; align-items:center; gap:4px; padding:2px 8px; background:linear-gradient(135deg, var(--red), var(--gold)); border-radius:999px; font-size:10px; font-weight:900; color:#fff; box-shadow:0 0 12px rgba(255,100,0,.6); white-space:nowrap; animation:streakPulse 1.5s ease-in-out infinite; }
 @keyframes streakPulse { 0%,100% { box-shadow:0 0 12px rgba(255,100,0,.6); } 50% { box-shadow:0 0 20px rgba(255,100,0,1); } }
 #streakBadge.hidden { display:none; }
-.ad-boost-chip { padding:5px 12px; background:linear-gradient(135deg, var(--gold), #ff8800); border:none; border-radius:999px; font:inherit; font-size:11px; font-weight:900; color:#000; cursor:pointer; box-shadow:0 0 15px rgba(255,221,0,.5); transition:all .15s ease; display:flex; align-items:center; gap:4px; animation:boostChipPulse 2.5s ease-in-out infinite; }
 @keyframes boostChipPulse { 0%,100% { box-shadow:0 0 15px rgba(255,221,0,.5); } 50% { box-shadow:0 0 25px rgba(255,221,0,.9); } }
-.ad-boost-chip:hover { transform:scale(1.05); }
-.ad-boost-chip:active { transform:scale(.95); }
-.ad-boost-chip.hidden { display:none; }
 .prestige-chip { padding:5px 12px; background:linear-gradient(135deg, var(--pink), var(--gold), var(--pink)); background-size:200% 200%; border:none; border-radius:999px; font:inherit; font-size:11px; font-weight:900; color:#000; cursor:pointer; box-shadow:0 0 15px rgba(255,0,170,.6), 0 0 30px rgba(255,221,0,.4); transition:all .15s ease; display:flex; align-items:center; gap:4px; animation:prestigeShine 2s ease-in-out infinite; text-shadow:0 1px 0 rgba(255,255,255,0.5); }
 @keyframes prestigeShine { 0%,100% { background-position:0% 50%; } 50% { background-position:100% 50%; } }
 .prestige-chip:hover { transform:scale(1.05); }
