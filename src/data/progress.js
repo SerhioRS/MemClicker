@@ -1,0 +1,32 @@
+export const DAILY_REWARDS = [
+  { coins:200, emoji:'🪙' }, { coins:500, emoji:'💰' }, { coins:1200, emoji:'💵' },
+  { coins:3000, emoji:'💎' }, { coins:7000, emoji:'👑' }, { coins:15000, emoji:'🏆' }, { coins:40000, emoji:'🌟' },
+];
+
+export const ACHIEVEMENTS = [
+  { id:'clicks_1', emoji:'👆', name:'Первый клик', desc:'Сделай 1 клик', type:'clicks', target:1, reward:100 },
+  { id:'clicks_100', emoji:'👋', name:'Сотка', desc:'Сделай 100 кликов', type:'clicks', target:100, reward:500 },
+  { id:'clicks_1k', emoji:'💪', name:'Тысячник', desc:'Сделай 1 000 кликов', type:'clicks', target:1000, reward:5000 },
+  { id:'clicks_10k', emoji:'⚡', name:'Клик-машина', desc:'Сделай 10 000 кликов', type:'clicks', target:10000, reward:50000 },
+  { id:'clicks_100k', emoji:'🌪️', name:'Мем-ураган', desc:'Сделай 100 000 кликов', type:'clicks', target:100000, reward:1000000 },
+  { id:'coins_1k', emoji:'🪙', name:'Первая тысяча', desc:'Заработай 1 000 монет', type:'totalCoins', target:1000, reward:500 },
+  { id:'coins_10k', emoji:'💰', name:'Богач', desc:'Заработай 10 000 монет', type:'totalCoins', target:10000, reward:5000 },
+  { id:'coins_100k', emoji:'💎', name:'Миллионер', desc:'Заработай 100 000 монет', type:'totalCoins', target:100000, reward:50000 },
+  { id:'coins_1m', emoji:'👑', name:'Мем-магнат', desc:'Заработай 1 000 000 монет', type:'totalCoins', target:1000000, reward:500000 },
+  { id:'coins_100m', emoji:'🌟', name:'Империя', desc:'Заработай 100 000 000 монет', type:'totalCoins', target:100000000, reward:50000000 },
+  { id:'memes_1', emoji:'🗿', name:'Коллекционер', desc:'Купи первый мем', type:'ownedMemes', target:2, reward:500 },
+  { id:'memes_5', emoji:'🎨', name:'Мем-галерея', desc:'Купи 5 мемов', type:'ownedMemes', target:6, reward:5000 },
+  { id:'memes_10', emoji:'🖼️', name:'Мем-музей', desc:'Купи 10 мемов', type:'ownedMemes', target:11, reward:50000 },
+  { id:'memes_all', emoji:'🏆', name:'Легенда мемов', desc:'Собери все 18 мемов', type:'ownedMemes', target:18, reward:5000000 },
+  { id:'sounds_3', emoji:'🔊', name:'Звуко-мастер', desc:'Купи 3 звука', type:'ownedSounds', target:4, reward:5000 },
+  { id:'sounds_all', emoji:'🎧', name:'Аудиофил', desc:'Собери все 10 звуков', type:'ownedSounds', target:10, reward:500000 },
+  { id:'music_1', emoji:'🎵', name:'Первая мелодия', desc:'Купи первый трек', type:'ownedMusic', target:1, reward:5000 },
+  { id:'music_all', emoji:'🎼', name:'Меломан', desc:'Собери все 5 треков', type:'ownedMusic', target:5, reward:500000 },
+  { id:'crit_1', emoji:'💥', name:'Критический удар', desc:'Поймай первый крит', type:'crits', target:1, reward:1000 },
+  { id:'crit_100', emoji:'💯', name:'Крит-мастер', desc:'Поймай 100 критов', type:'crits', target:100, reward:50000 },
+  { id:'prestige_1', emoji:'🌟', name:'Перерождение', desc:'Сделай первый престиж', type:'prestigeLevel', target:1, reward:100000 },
+  { id:'boss_1', emoji:'⚔️', name:'Босс-охотник', desc:'Победи первого босса', type:'bossesKilled', target:1, reward:50000 },
+  { id:'boss_10', emoji:'🗡️', name:'Легендарный боец', desc:'Победи 10 боссов', type:'bossesKilled', target:10, reward:1000000 },
+  { id:'quest_5', emoji:'📜', name:'Квест-мастер', desc:'Выполни 5 квестов', type:'totalQuestsDone', target:5, reward:100000 },
+  { id:'chest_10', emoji:'📦', name:'Кладоискатель', desc:'Открой 10 сундуков', type:'chestsOpened', target:10, reward:200000 },
+];
